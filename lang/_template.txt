@@ -475,6 +475,7 @@ No other device is listed =
 Separate the connections again = 
 Read battery during audio =
 Waiting for a pause in the audio to read the battery =
+Waiting for a battery report. Switch the mouse off and on. =
 Battery reads may briefly interrupt audio playback and the microphone. Enable reads during audio? =
 Battery only (no history, statistics or forecast) = 
 Reset measurements... = 

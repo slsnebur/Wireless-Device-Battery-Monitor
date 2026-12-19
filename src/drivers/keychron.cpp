@@ -4,6 +4,9 @@
 // [charging][battery %]... carries the mouse's own vendor id, which is checked so that only a
 // genuine reply is accepted.
 //
+// M3 fallback: captured on 3434:D030 with an M3 (D033) when GetFeature 51 failed with Win32 error 31.
+// B2 still identifies the mouse. The receiver pushes 54 E2 status on 008C:0001 on wake and level changes.
+//
 // Keychron keyboards on the Keychron Link receiver (3434:D030): the receiver's raw HID interface
 // (usage page FF60, usage 61, 32-byte reports, no report id) answers B2 itself with its state:
 // [B2][slots] then per slot [vid lo][vid hi][pid lo][pid hi][connected]. Stock keyboard firmware
@@ -45,8 +48,19 @@
 // in docs/keychron_keyboard_firmware/q6_ultra_8k.md answers A7 31 [battery %][charging] like the
 // Nape Pro, over the receiver and on the USB cable. Checked on a real Q6 Ultra 8K ANSI (v1.0.4).
 #include "drivers.h"
+#ifdef _WIN32
+#include <atomic>
+#include <memory>
+#include <thread>
+#endif
 
 namespace {
+
+constexpr USHORT kLegacyA = 0xD030;    // 1K receiver, Type-A
+struct LinkMouseSlot {
+    USHORT pid = 0;
+    bool connected = false;
+};
 
 // Ultra 8K (ZMK) keyboards read with A7 31 by PollUltraKeyboard, by their USB product id.
 const wchar_t* UltraKeyboardName(USHORT pid) {
@@ -78,9 +92,9 @@ bool LinkQuery(HidDev& d, BYTE cmd, std::vector<BYTE>& r, int timeoutMs) {
     }
 }
 
-// Keychron keyboards with the KC_GET_BATTERY patch, either behind a Keychron Link receiver or
-// plugged in directly with the cable (then the keyboard itself owns the FF60 interface).
-void PollKeychronLinkKeyboard(PollContext& ctx, USHORT vid, USHORT pid) {
+// Check Link slots before sending A4, which is only for keyboards with KC_GET_BATTERY.
+// A keyboard on its cable owns the FF60 interface itself.
+void PollKeychronLink(PollContext& ctx, USHORT vid, USHORT pid, LinkMouseSlot& m3) {
     if (pid == 0xD026 || pid == 0x0440) return;  // Nape Pro receiver / cable: handled by PollNape
     if (UltraKeyboardName(pid)) return;          // Ultra 8K keyboard on its cable: handled by PollUltraKeyboard
     for (const HidColl* c : ctx.Find(vid, pid, [](const HidColl& c) { return c.page() == 0xFF60 && c.usage() == 0x61 && c.outLen() == 33; })) {
@@ -93,7 +107,13 @@ void PollKeychronLinkKeyboard(PollContext& ctx, USHORT vid, USHORT pid) {
             int slots = r[1] < 5 ? r[1] : 5;
             for (int i = 0; i < slots && 2 + 5 * i + 4 < (int)r.size(); i++) {
                 const BYTE* s = &r[2 + 5 * i];
-                if ((s[0] | (s[1] << 8)) == 0x3434 && s[4]) { kbPid = (USHORT)(s[2] | (s[3] << 8)); break; }
+                if ((s[0] | (s[1] << 8)) != 0x3434) continue;
+                USHORT slotPid = (USHORT)(s[2] | (s[3] << 8));
+                if (pid == kLegacyA && (slotPid == 0xD032 || slotPid == 0xD033)) {
+                    m3 = { slotPid, s[4] == 1 };
+                    continue;
+                }
+                if (!kbPid && s[4]) kbPid = slotPid;
             }
             if (!kbPid) return;  // keyboard off, asleep or on the cable: the app keeps its last value
             if (UltraKeyboardName(kbPid)) return;  // answers A4 with FF: handled by PollUltraKeyboard
@@ -228,7 +248,6 @@ const wchar_t* Name4k(USHORT productId) {
 // Command 06 (device status) answers [51][06][01][00][vid lo][vid hi][pid lo][pid hi][..][..][..]
 // [battery %][charging: 01]; the vid/pid are the mouse's own (e.g. 3434:D033 for an M3).
 // Read-only; checked on a real M3 on the D030 receiver.
-constexpr USHORT kLegacyA = 0xD030;    // 1K receiver, Type-A
 constexpr USHORT kLegacyC = 0xD031;    // 1K receiver, Type-C
 constexpr BYTE kLegacyReport = 0x51;
 constexpr BYTE kLegacyStatus = 0x06;
@@ -287,6 +306,82 @@ void PollLegacy(PollContext& ctx) {
         PollLegacyDevice(ctx, mpid, true);
     for (USHORT rpid : {kLegacyA, kLegacyC}) PollLegacyDevice(ctx, rpid, false);
 }
+
+#ifdef _WIN32
+// Button reports (54 E4) quickly displace battery events from the HID queue between polls.
+// Only keep a read-only handle open while the normal status request is failing.
+class M3Listener {
+    HidDev input_;
+    std::atomic<bool> stop_{false};
+    std::atomic<int> level_{-1};  // percent and charging bit are one sample
+    std::thread thread_;
+
+    void Listen() {
+        std::vector<BYTE> r;
+        while (!stop_) {
+            const auto start = GetTickCount64();
+            int n = input_.Read(r, 250);
+            if (n < 0 && GetTickCount64() - start < 125) {
+                level_ = -1;
+                stop_ = true;  // rapid failure, e.g. USB removal, reopen on the next poll
+                return;
+            }
+            if (n != 33 || r[0] != 0x54 || r[1] != 0xE2 || r[2] != 1) continue;
+            if (r[3] == 2) level_ = -1;  // disconnected
+            // Empty wake notifications precede the full 54 E2 01 01 [charging] [percent] 02 02.
+            if (r[3] == 1 && r[4] <= 1 && r[5] <= 100 && r[6] == 2 && r[7] == 2)
+                level_ = r[5] | (r[4] << 8);
+        }
+    }
+
+public:
+    explicit M3Listener(const HidColl& c) {
+        if (input_.OpenReadOnly(c)) thread_ = std::thread(&M3Listener::Listen, this);
+    }
+    ~M3Listener() {
+        stop_ = true;
+        if (thread_.joinable()) thread_.join();
+    }
+    bool Matches(const HidColl& c) const {
+        return thread_.joinable() && !stop_ && input_.coll().path == c.path;
+    }
+    int Level() const { return level_; }
+};
+
+void PollM3Fallback(PollContext& ctx, LinkMouseSlot slot) {
+    static std::unique_ptr<M3Listener> listener;
+    // A successful 51 06 claims the receiver before the Link pass, leaving slot.pid empty.
+    if (!slot.pid) {
+        listener.reset();
+        return;
+    }
+    const auto inputs = ctx.Find(0x3434, kLegacyA, [](const HidColl& c) {
+        return c.page() == 0x8C && c.usage() == 1 && c.inLen() == 33;
+    });
+    if (inputs.size() != 1) {  // ambiguous mapping between FF60 and 008C on multiple receivers
+        listener.reset();
+        return;
+    }
+    const HidColl& input = *inputs.front();
+    if (!listener || !listener->Matches(input)) listener = std::make_unique<M3Listener>(input);
+    // Keep listening across sleep to catch the wake notification. A cable reading takes priority.
+    if (!slot.connected || ctx.IsClaimed(0x3434, slot.pid) || !listener->Matches(input)) return;
+    DeviceStatus s;
+    s.key = L"keychron:" + Hex4(slot.pid);
+    s.name = LegacyName(slot.pid);
+    s.kind = DeviceKind::Mouse;
+    s.via = L"2.4 GHz receiver";
+    const int level = listener->Level();
+    if (level >= 0) {
+        s.percent = level & 0xFF;
+        s.charging = (level & 0x100) != 0;
+        s.graceSec = 1800;
+    } else {
+        s.note = L"Waiting for a battery report. Switch the mouse off and on.";
+    }
+    ctx.Add(s, 0x3434, kLegacyA);
+}
+#endif
 
 constexpr USHORT kUltraLink8k = 0xD028;  // Keychron Ultra-Link 8K receiver
 // Link-KM receivers that pair a mouse (e.g. the M6, slot pid 3434:D064) answer the same "8k" B5/B3
@@ -458,6 +553,7 @@ void PollUltraKeyboard(PollContext& ctx) {
 }  // namespace
 
 void PollKeychron(PollContext& ctx) {
+    LinkMouseSlot m3;
     PollNape(ctx);
     PollLegacy(ctx);
     PollUltraLink(ctx);
@@ -512,6 +608,9 @@ void PollKeychron(PollContext& ctx) {
             ctx.Add(s, vid, pid);
             break;
         }
-        PollKeychronLinkKeyboard(ctx, vid, pid);
+        PollKeychronLink(ctx, vid, pid, m3);
     }
+#ifdef _WIN32
+    PollM3Fallback(ctx, m3);
+#endif
 }

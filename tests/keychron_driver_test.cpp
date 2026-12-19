@@ -1,6 +1,7 @@
 // Exercise the Keychron mouse driver with a simulated HID transport; no hardware access.
 #include "../src/drivers/drivers.h"
 
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <map>
@@ -61,6 +62,21 @@ PollContext Poll(const HidColl& c, std::map<std::pair<BYTE, BYTE>, std::vector<B
 std::vector<BYTE> featureReply;               // what GetFeature returns after a matching SetFeature
 std::vector<std::vector<BYTE>> featureWrites;
 bool featureQueued = false;
+bool failReceiverRead = false;
+
+// The passive handle runs on a separate thread. Wait for its next Read so
+// the driver has consumed the packet before checking the next poll.
+int listenerOpens = 0, listenerCloses = 0;
+std::vector<BYTE> notification;
+enum class FrameState { Idle, Ready, Reading };
+std::atomic<FrameState> frameState{FrameState::Idle};
+void Push(std::initializer_list<BYTE> bytes) {
+    notification.assign(bytes);
+    notification.resize(33);
+    frameState = FrameState::Ready;
+    for (int i = 0; i < 1000 && frameState != FrameState::Idle; ++i) Sleep(1);
+    assert(frameState == FrameState::Idle);
+}
 
 HidColl LegacyCollection(USHORT pid) {
     HidColl c;
@@ -162,7 +178,17 @@ bool HidDev::Open(const HidColl& c) {
     ++opens;
     return true;
 }
-void HidDev::Close() { h_ = INVALID_HANDLE_VALUE; }
+bool HidDev::OpenReadOnly(const HidColl& c) {
+    assert(c.pid == 0xD030 && c.page() == 0x8C && c.usage() == 1);
+    ++listenerOpens;
+    c_ = c;
+    h_ = reinterpret_cast<HANDLE>(2);
+    return true;
+}
+void HidDev::Close() {
+    if (h_ == reinterpret_cast<HANDLE>(2)) ++listenerCloses;
+    h_ = INVALID_HANDLE_VALUE;
+}
 void HidDev::Flush() { pending.clear(); }
 bool HidDev::Write(const std::vector<BYTE>& data, int) {
     writes.push_back(data);
@@ -185,6 +211,13 @@ bool HidDev::Write(const std::vector<BYTE>& data, int) {
 }
 int HidDev::Read(std::vector<BYTE>& out, int timeoutMs) {
     assert(timeoutMs > 0 && timeoutMs <= 600);
+    if (h_ == reinterpret_cast<HANDLE>(2)) {
+        if (frameState == FrameState::Reading) frameState = FrameState::Idle;
+        if (frameState != FrameState::Ready) { Sleep(5); return 0; }
+        out = notification;
+        frameState = FrameState::Reading;
+        return (int)out.size();
+    }
     if (pending.empty()) return -1;
     out = pending.front();
     pending.erase(pending.begin());
@@ -198,6 +231,7 @@ bool HidDev::SetFeature(const std::vector<BYTE>& data) {
 }
 bool HidDev::GetFeature(BYTE reportId, std::vector<BYTE>& out) {
     assert(reportId == 0x51);
+    if (failReceiverRead && c_.pid == 0xD030) return false;
     out.assign(c_.featLen(), 0);
     out[0] = reportId;
     if (!featureQueued) return true;  // nothing queued yet: the report reads back empty
@@ -335,6 +369,52 @@ int main() {
                              Status(0x01, 0x3434, 0xD033, 101, 0), std::vector<BYTE>{} }) {
         ctx = PollReceiver1k(legacyA, bad);
         assert(ctx.out.empty() && ctx.claimed.empty());
+    }
+
+    // D030 still answers B2 when GetFeature fails. Never send keyboard A4 to an M3.
+    {
+        auto input = legacyA;
+        input.caps.InputReportByteLength = 33;
+        const auto raw = RawCollection(0xD030);
+        auto pollM3 = [&](std::vector<HidColl> colls, BYTE connected = 1) {
+            return PollAll(std::move(colls), { { {0xB2, 0}, RawReply({0xB2, 1, 0x34, 0x34, 0x33, 0xD0, connected}) } });
+        };
+        failReceiverRead = true;
+        ctx = pollM3({input, input, raw});
+        assert(ctx.out.empty() && listenerOpens == 0);  // two indistinguishable receivers
+        ctx = pollM3({input, raw});
+        assert((writes == std::vector<std::vector<BYTE>>{ kRawAskSlots }));
+        assert(ctx.out.size() == 1 && ctx.out[0].percent == -1 && !ctx.out[0].note.empty());
+        assert(ctx.out[0].key == L"keychron:D033" && ctx.IsClaimed(0x3434, 0xD030));
+        Push({0x54, 0xE2, 1, 1, 0, 0, 0, 0});  // empty wake notification
+        Push({0x54, 0xE4, 1, 1, 0, 87, 2, 2});  // button report
+        Push({0x54, 0xE2, 1, 1, 0, 101, 2, 2});
+        ctx = pollM3({input, raw});
+        assert(ctx.out.size() == 1 && ctx.out[0].percent == -1);
+        Push({0x54, 0xE2, 1, 1, 0, 0x63, 2, 2});
+        ctx = pollM3({input, raw});
+        assert(ctx.out.size() == 1 && ctx.out[0].percent == 99 && !ctx.out[0].charging);
+        assert(ctx.out[0].via == L"2.4 GHz receiver" && listenerOpens == 1);
+        featureReply = Status(1, 0x3434, 0xD033, 64, 1);
+        ctx = pollM3({input, raw, LegacyCollection(0xD033)});
+        assert(ctx.out.size() == 1 && ctx.out[0].via == L"USB cable" && ctx.out[0].percent == 64);
+        Push({0x54, 0xE2, 1, 2, 0, 0x63, 2, 2});
+        ctx = pollM3({input, raw}, 0);
+        assert(ctx.out.empty());
+        ctx = pollM3({input, raw});
+        assert(ctx.out.size() == 1 && ctx.out[0].percent == -1);
+        Push({0x54, 0xE2, 1, 1, 1, 0x57, 2, 2});
+        ctx = pollM3({input, raw});
+        assert(ctx.out.size() == 1 && ctx.out[0].percent == 87 && ctx.out[0].charging);
+        failReceiverRead = false;
+        ctx = pollM3({input, raw});
+        assert(writes.empty() && ctx.out.size() == 1 && ctx.out[0].percent == 64);
+        assert(listenerOpens == 1 && listenerCloses == 1);  // normal polling recovered
+        featureReply.clear();
+        ctx = pollM3({input, raw});
+        assert(listenerOpens == 2 && ctx.out.size() == 1 && ctx.out[0].percent == -1);
+        PollAll({}, {});
+        assert(listenerCloses == 2);  // unplugged
     }
 
     // The same usage page without a feature report, or another receiver pid: never opened.
