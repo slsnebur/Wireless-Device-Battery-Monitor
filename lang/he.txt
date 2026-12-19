@@ -7,6 +7,7 @@
 off / not connected = כבוי / לא מחובר
 {percent}% (last known) = {percent}% (ערך אחרון ידוע)
 unknown = לא ידוע
+Waiting for a battery report. Switch the mouse off and on. = ממתין לדיווח על רמת הסוללה. כבה את העכבר והפעל אותו שוב.
 charging = בטעינה
 asleep = במצב שינה
 No devices with battery info found = לא נמצאו התקנים עם מידע על סוללה

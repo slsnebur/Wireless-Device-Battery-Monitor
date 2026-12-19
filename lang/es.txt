@@ -7,6 +7,7 @@
 off / not connected = apagado / no conectado
 {percent}% (last known) = {percent}% (último conocido)
 unknown = desconocido
+Waiting for a battery report. Switch the mouse off and on. = Esperando el nivel de batería. Apaga el ratón y vuelve a encenderlo.
 charging = cargando
 fully charged = completamente cargado
 asleep = en reposo

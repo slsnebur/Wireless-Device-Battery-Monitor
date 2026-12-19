@@ -7,6 +7,7 @@
 off / not connected = kikapcsolva / nincs csatlakoztatva
 {percent}% (last known) = {percent}% (utolsó ismert)
 unknown = ismeretlen
+Waiting for a battery report. Switch the mouse off and on. = Várakozás az akkumulátor töltöttségi adataira. Kapcsold ki, majd be az egeret.
 charging = töltődik
 fully charged = teljesen feltöltve
 asleep = alvó módban

@@ -7,6 +7,7 @@
 off / not connected = oprit / neconectat
 {percent}% (last known) = {percent}% (ultima valoare cunoscută)
 unknown = necunoscut
+Waiting for a battery report. Switch the mouse off and on. = Se așteaptă informații despre nivelul bateriei. Opriți și reporniți mouse-ul.
 charging = se încarcă
 fully charged = încărcat complet
 asleep = în repaus

@@ -7,6 +7,7 @@
 off / not connected = vypnuto / nepřipojeno
 {percent}% (last known) = {percent} % (naposledy známé)
 unknown = neznámé
+Waiting for a battery report. Switch the mouse off and on. = Čeká se na údaj o stavu baterie. Vypněte myš a znovu ji zapněte.
 charging = nabíjí se
 fully charged = plně nabito
 asleep = v režimu spánku

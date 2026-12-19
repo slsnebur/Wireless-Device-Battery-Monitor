@@ -11,6 +11,7 @@
 off / not connected = Tắt / Chưa kết nối
 {percent}% (last known) = {percent}% (gần nhất)
 unknown = Không rõ
+Waiting for a battery report. Switch the mouse off and on. = Đang chờ thông tin về mức pin. Hãy tắt rồi bật lại chuột.
 charging = Đang sạc
 fully charged = Đã sạc đầy
 asleep = Đang ngủ (Sleep)

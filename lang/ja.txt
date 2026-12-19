@@ -6,6 +6,7 @@
 off / not connected = オフ / 未接続
 {percent}% (last known) = {percent}%（最後に確認した値）
 unknown = 不明
+Waiting for a battery report. Switch the mouse off and on. = バッテリー残量の通知を待っています。マウスの電源を一度切ってから、再度入れてください。
 charging = 充電中
 asleep = スリープ中
 No devices with battery info found = バッテリー情報のあるデバイスが見つかりません

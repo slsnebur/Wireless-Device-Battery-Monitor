@@ -6,6 +6,7 @@
 off / not connected = éteint / non connecté
 {percent}% (last known) = {percent} % (dernière valeur connue)
 unknown = inconnu
+Waiting for a battery report. Switch the mouse off and on. = En attente du niveau de batterie. Éteignez puis rallumez la souris.
 charging = en charge
 asleep = en veille
 No devices with battery info found = Aucun appareil avec information de batterie trouvé

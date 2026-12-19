@@ -7,6 +7,7 @@
 off / not connected = 已關閉 / 未連線
 {percent}% (last known) = {percent}%（上次已知）
 unknown = 未知
+Waiting for a battery report. Switch the mouse off and on. = 正在等候電量資訊。請關閉滑鼠電源後再重新開啟。
 charging = 充電中
 fully charged = 已充滿
 asleep = 休眠中

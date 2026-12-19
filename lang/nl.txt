@@ -7,6 +7,7 @@
 off / not connected = uit / niet verbonden
 {percent}% (last known) = {percent}% (laatst bekend)
 unknown = onbekend
+Waiting for a battery report. Switch the mouse off and on. = Wachten op het batterijniveau. Zet de muis uit en weer aan.
 charging = wordt opgeladen
 fully charged = volledig opgeladen
 asleep = in slaapstand

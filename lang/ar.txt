@@ -7,6 +7,7 @@
 off / not connected = مطفأ / غير متصل
 {percent}% (last known) = {percent}% (آخر قيمة معروفة)
 unknown = غير معروف
+Waiting for a battery report. Switch the mouse off and on. = بانتظار قراءة مستوى البطارية. أوقف تشغيل الماوس ثم أعد تشغيله.
 charging = قيد الشحن
 asleep = في وضع السكون
 No devices with battery info found = لم يتم العثور على أجهزة تعرض معلومات البطارية

@@ -6,6 +6,7 @@
 off / not connected = av / inte ansluten
 {percent}% (last known) = {percent}% (senast kända)
 unknown = okänd
+Waiting for a battery report. Switch the mouse off and on. = Väntar på information om batterinivån. Stäng av musen och slå på den igen.
 charging = laddar
 fully charged = fulladdad
 asleep = sover

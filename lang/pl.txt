@@ -205,3 +205,4 @@ just now = przed chwilą
 {count} min ago = {count} min temu
 {count} h ago = {count} godz. temu
 {count} d ago = {count} dni temu
+Waiting for a battery report. Switch the mouse off and on. = Oczekiwanie na poziom baterii. Wyłącz mysz i włącz ją ponownie.

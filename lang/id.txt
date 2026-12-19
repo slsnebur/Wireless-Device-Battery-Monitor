@@ -7,6 +7,7 @@
 off / not connected = mati / tidak terhubung
 {percent}% (last known) = {percent}% (terakhir diketahui)
 unknown = tidak diketahui
+Waiting for a battery report. Switch the mouse off and on. = Menunggu informasi daya baterai. Matikan lalu nyalakan kembali mouse.
 charging = mengisi daya
 fully charged = terisi penuh
 asleep = tidur

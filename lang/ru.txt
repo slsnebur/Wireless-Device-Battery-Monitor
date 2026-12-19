@@ -6,6 +6,7 @@
 off / not connected = выключено / не подключено
 {percent}% (last known) = {percent}% (последнее известное)
 unknown = неизвестно
+Waiting for a battery report. Switch the mouse off and on. = Ожидание данных об уровне заряда. Выключите и снова включите мышь.
 charging = заряжается
 asleep = в спящем режиме
 No devices with battery info found = Устройства с данными о батарее не найдены

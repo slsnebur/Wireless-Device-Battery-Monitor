@@ -11,6 +11,7 @@
 off / not connected = ปิด / ไม่ได้เชื่อมต่อ
 {percent}% (last known) = {percent}% (ค่าล่าสุดที่ทราบ)
 unknown = ไม่ทราบ
+Waiting for a battery report. Switch the mouse off and on. = กำลังรอข้อมูลระดับแบตเตอรี่ ปิดเมาส์แล้วเปิดอีกครั้ง
 charging = กำลังชาร์จ
 fully charged = ชาร์จเต็มแล้ว
 asleep = พักหน้าจอ / สลีป

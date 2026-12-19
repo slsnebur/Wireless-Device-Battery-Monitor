@@ -6,6 +6,7 @@
 off / not connected = kapalı / bağlı değil
 {percent}% (last known) = {percent}% (son bilinen)
 unknown = bilinmiyor
+Waiting for a battery report. Switch the mouse off and on. = Pil seviyesi bilgisi bekleniyor. Fareyi kapatıp tekrar açın.
 charging = şarj oluyor
 asleep = uykuda
 No devices with battery info found = Pil bilgisi veren cihaz bulunamadı

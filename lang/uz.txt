@@ -7,6 +7,7 @@
 off / not connected = o'chirilgan / ulanmagan
 {percent}% (last known) = {percent}% (oxirgi ma'lum)
 unknown = noma'lum
+Waiting for a battery report. Switch the mouse off and on. = Batareya quvvati haqida maʼlumot kutilmoqda. Sichqonchani oʻchirib, qayta yoqing.
 charging = quvvatlanmoqda
 fully charged = to'liq quvvatlangan
 asleep = uyqu rejimida

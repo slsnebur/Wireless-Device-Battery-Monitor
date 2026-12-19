@@ -6,6 +6,7 @@
 off / not connected = desligado / não conectado
 {percent}% (last known) = {percent}% (último conhecido)
 unknown = desconhecido
+Waiting for a battery report. Switch the mouse off and on. = Aguardando o nível da bateria. Desligue e ligue o mouse novamente.
 charging = carregando
 asleep = em repouso
 No devices with battery info found = Nenhum dispositivo com informação de bateria encontrado

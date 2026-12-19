@@ -9,6 +9,7 @@
 off / not connected = خاموش / متصل نیست
 {percent}% (last known) = {percent}% (آخرین مقدار ثبت‌شده)
 unknown = نامشخص
+Waiting for a battery report. Switch the mouse off and on. = در انتظار دریافت میزان شارژ باتری. ماوس را خاموش و دوباره روشن کنید.
 charging = در حال شارژ
 fully charged = شارژ کامل
 asleep = در حالت خواب
